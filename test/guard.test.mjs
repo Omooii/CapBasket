@@ -43,3 +43,13 @@ assert.equal(decide([2000, 2000, 2000, 2000, 2000], 2500), 'APPROVED');
 assert.equal(decide([7000, 750, 750, 750, 750], 2500), 'BLOCKED');
 
 console.log('guard tests passed (shared public/guard.js)');
+
+// Manual ticker/weight mode
+import { allocateManual } from '../public/guard.js';
+const manual = allocateManual({ tokens: toks(4), weights: [25, 25, 25, 25], budget: 1000, cap: 25 });
+assert.equal(manual.decision, 'APPROVED');
+assert.equal(allocateManual({ tokens: toks(4), weights: [40, 20, 20, 20], budget: 1000, cap: 25 }).decision, 'BLOCKED');
+assert.throws(() => allocateManual({ tokens: toks(4), weights: [25, 25, 25, 20], budget: 1000, cap: 25 }), RangeError);
+assert.throws(() => allocateManual({ tokens: [toks(2)[0], toks(2)[0]], weights: [50, 50], budget: 1000, cap: 60 }), RangeError);
+assert.throws(() => allocateManual({ tokens: toks(2), weights: [0, 100], budget: 1000, cap: 100 }), RangeError);
+console.log('manual picker tests passed');

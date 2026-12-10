@@ -17,15 +17,16 @@ code{word-break:break-all;color:#8ab4ff}.small{font-size:13px;color:#aebadd;line
 <div><label>Budget (USDC, paper)</label><input id="budget" type="number" value="1000" min="10"></div>
 <div><label>Max per stock (%)</label><input id="cap" type="number" value="25" min="1" max="100"></div>
 <div><label>Stocks in basket</label><input id="count" type="number" value="5" min="2" max="10"></div>
-<div><label>Risk style</label><select id="style"><option value="balanced">Balanced</option><option value="concentrated">Concentrated (test the guard)</option></select></div>
+<div><label>Risk style</label><select id="style"><option value="balanced">Balanced</option><option value="concentrated">Concentrated (test the guard)</option><option value="manual">Manual: pick tickers &amp; weights</option></select></div>
 </div>
+<div id="picker" hidden><label>Pick tickers &amp; weights (%) — must sum to 100%</label><div id="pickerRows"></div><p class="small" id="pickerTotal"></p></div>
 <button id="run">🤖 Agent: build &amp; guard my basket</button>
 <p class="small" id="status">Loading Coinbase Tokenized Stocks (B20) registry…</p></div>
 <div class="card" id="out" hidden></div>
 <p class="small">Paper planning only — no trading, no custody, no financial advice. Tokenized stocks are securities; availability depends on jurisdiction and issuer policy. Registry data: Coinbase Tokenized Stocks API (live when reachable; otherwise the labelled snapshot in tokens.json — the API sends no CORS header, so browsers usually block the direct fetch). Receipt hash is computed locally in your browser.</p>
 </main>
 <script type="module">
-import { allocate } from './guard.js';
+import { allocate, allocateManual } from './guard.js';
 let TOKENS=[];
 const $=id=>document.getElementById(id);
 async function load(){
@@ -46,7 +47,7 @@ async function sha256(s){const b=await crypto.subtle.digest('SHA-256',new TextEn
 $('run').onclick=async()=>{
  const budget=+$('budget').value,cap=+$('cap').value,count=+$('count').value,style=$('style').value;
  let r;
- try{r=allocate({tokens:TOKENS,budget,cap,count,style});}
+ try{r=style==='manual'?allocateManual({tokens:[...document.querySelectorAll('.pickSym')].map(el=>TOKENS[+el.value]),weights:[...document.querySelectorAll('.pickW')].map(el=>+el.value),budget,cap}):allocate({tokens:TOKENS,budget,cap,count,style});}
  catch(e){$('out').hidden=false;$('out').innerHTML=`<h2 class="bad">⛔ Invalid input</h2><p class="small">${e.message}</p>`;return;}
  const receipt=await sha256(JSON.stringify({budget,capBps:r.capBps,legBps:r.legBps,style,legs:r.legs,decision:r.decision,chain:'Base'}));
  $('out').hidden=false;
@@ -54,7 +55,32 @@ $('run').onclick=async()=>{
   (r.effectiveCount<r.requestedCount?`<p class="small">Only ${r.effectiveCount} tokens available — basket resized, weights still sum to 100%.</p>`:'')+
   r.legs.map(l=>`<div class="leg"><b>${l.symbol}</b><div class="bar"><i style="width:${Math.min(l.pct,100)}%;background:${l.bps>r.capBps?'#ff7a72':'#2ee6a8'}"></i></div><span>${l.pct.toFixed(2)}% · $${l.usd.toFixed(2)}</span></div>`).join('')+
   `<p class="small">Receipt SHA-256<br><code>${receipt}</code><br>Paper plan on Base · cap ${cap}% (${r.capBps} bps) · budget $${budget} · ${new Date().toISOString()}<br>`+
-  `Onchain guard call (CapBasketGuard.recordPlan, not sent):<br><code>recordPlan(0x${receipt}, ${r.capBps}, [${r.legBps.join(', ')}])</code></p>`;
+  `Onchain guard on Base Sepolia: <a href="https://sepolia.basescan.org/address/0xA82A47aa05a4990755E971C810Ecbe18EDc95B66" style="color:#8ab4ff">0xA82A47aa05a4990755E971C810Ecbe18EDc95B66</a><br>recordPlan call (preview, not sent from this page):<br><code>recordPlan(0x${receipt}, ${r.capBps}, [${r.legBps.join(', ')}])</code></p>`;
 };
-load();
+function buildPicker(){
+ const count=Math.max(2,Math.min(10,+$('count').value||5));
+ const rows=$('pickerRows'); rows.innerHTML='';
+ const each=Math.floor(10000/count)/100;
+ for(let i=0;i<count;i++){
+  const w=i===count-1?(100-each*(count-1)).toFixed(2):each.toFixed(2);
+  const div=document.createElement('div'); div.className='row'; div.style.margin='6px 0';
+  div.innerHTML=`<select class="pickSym">${TOKENS.map((t,j)=>`<option value="${j}"${j===i?' selected':''}>${t.symbol} — ${t.name||''}</option>`).join('')}</select><input class="pickW" type="number" step="0.01" min="0" value="${w}" aria-label="weight percent">`;
+  rows.appendChild(div);
+ }
+ updateTotal();
+ rows.querySelectorAll('.pickW').forEach(el=>el.oninput=updateTotal);
+}
+function updateTotal(){
+ const total=[...document.querySelectorAll('.pickW')].reduce((a,el)=>a+(+el.value||0),0);
+ $('pickerTotal').textContent=`Total weight: ${total.toFixed(2)}% ${Math.abs(total-100)<0.005?'✅':'⚠️ must be 100%'}`;
+}
+function syncPicker(){
+ const manual=$('style').value==='manual';
+ $('picker').hidden=!manual;
+ if(manual&&TOKENS.length)buildPicker();
+}
+$('style').onchange=syncPicker;
+$('count').onchange=()=>{if($('style').value==='manual')buildPicker();};
+
+load().then(syncPicker);
 </script></body></html>

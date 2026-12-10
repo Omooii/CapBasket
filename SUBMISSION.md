@@ -24,5 +24,7 @@ trading or custody.
   labelled snapshot in `public/tokens.json` (100 issued B20 tokens).
 - Guard logic is shared: `public/guard.js` is used by the UI and
   `test/guard.test.mjs`; `test/CapBasketGuard.t.sol` covers the contract.
-- Contract is not deployed; no mainnet spend. The UI shows the exact
-  `recordPlan(receiptHash, capBps, legBps)` call it would make.
+- Contract deployed on Base Sepolia testnet: `0xA82A47aa05a4990755E971C810Ecbe18EDc95B66`
+  (https://sepolia.basescan.org/address/0xA82A47aa05a4990755E971C810Ecbe18EDc95B66); proof recordPlan tx
+  0x3f56a0a1bc20b52e876389ec49948d22c2f5853bde413ebea15c30791ad0b720.
+  No mainnet deployment or spend. UI also has a manual ticker/weight picker.

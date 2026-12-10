@@ -70,3 +70,46 @@ export function allocate({ tokens, budget, cap, count, style = 'balanced' }) {
     decision: decide(legBps, capBps),
   };
 }
+
+// Manual mode: user picks tickers and weights (%). Weights must sum to
+// exactly 100% (10000 bps); duplicates and non-positive weights are rejected.
+export function allocateManual({ tokens, weights, budget, cap }) {
+  if (!Array.isArray(tokens) || tokens.length < 2 || tokens.length > 20) {
+    throw new RangeError('pick between 2 and 20 tickers');
+  }
+  if (!Array.isArray(weights) || weights.length !== tokens.length) {
+    throw new RangeError('one weight per picked ticker is required');
+  }
+  const symbols = tokens.map((t) => t.symbol);
+  if (new Set(symbols).size !== symbols.length) {
+    throw new RangeError('duplicate ticker picked — choose each stock once');
+  }
+  if (!Number.isFinite(budget) || budget <= 0) {
+    throw new RangeError(`budget must be a positive number, got ${budget}`);
+  }
+  const capBps = Math.round(cap * 100);
+  if (!Number.isFinite(cap) || capBps <= 0 || capBps > TOTAL_BPS) {
+    throw new RangeError(`cap must be > 0 and <= 100 (%), got ${cap}`);
+  }
+  const legBps = weights.map((w) => {
+    if (!Number.isFinite(w) || w <= 0) throw new RangeError(`each weight must be > 0%, got ${w}`);
+    return Math.round(w * 100);
+  });
+  const totalBps = legBps.reduce((a, b) => a + b, 0);
+  if (totalBps !== TOTAL_BPS) {
+    throw new RangeError(`manual weights must sum to 100% (now ${(totalBps / 100).toFixed(2)}%)`);
+  }
+  const budgetCents = Math.round(budget * 100);
+  const legCents = legBps.map((b) => Math.floor((budgetCents * b) / TOTAL_BPS));
+  legCents[legCents.length - 1] += budgetCents - legCents.reduce((a, b) => a + b, 0);
+  const legs = tokens.map((t, i) => ({
+    symbol: t.symbol, name: t.name, contract: t.contract_address,
+    bps: legBps[i], pct: legBps[i] / 100, usd: legCents[i] / 100,
+  }));
+  return {
+    legs, legBps, capBps,
+    requestedCount: tokens.length, effectiveCount: tokens.length,
+    violations: legs.filter((l) => l.bps > capBps),
+    decision: decide(legBps, capBps),
+  };
+}

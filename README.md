@@ -10,7 +10,7 @@ Demo video: [X post](https://x.com/Boone_tatang/status/2130884674214130103) · [
 ## The strong action
 1. You set a budget, a max-per-stock cap (e.g. 25%), and basket size.
 2. The agent loads the **live Coinbase Tokenized Stocks (B20) registry** (100 issued tokens at build time) and allocates.
-3. **APPROVED** only if every leg respects your cap — with a SHA-256 receipt.
+3. **APPROVED** only if every leg respects your cap — with a SHA-256 receipt. Or switch to **Manual** mode: pick your own tickers and weights (must sum to 100%) and the same guard judges them.
 4. Try the concentrated style (70% in one stock): **⛔ BLOCKED. No basket issued.**
 
 ## Run it
@@ -23,7 +23,9 @@ always sum to exactly 10000). Contract tests: `forge test`
 
 ## Onchain guard
 `contracts/CapBasketGuard.sol` enforces the identical rule on Base:
-`recordPlan(receiptHash, capBps, legBps)` reverts if any leg exceeds the cap or legs don't sum to 100%. Paper-plan registry only — holds no funds, moves no securities. Not yet deployed (no mainnet spend without owner approval).
+`recordPlan(receiptHash, capBps, legBps)` reverts if any leg exceeds the cap or legs don't sum to 100%. Paper-plan registry only — holds no funds, moves no securities.
+
+**Deployed on Base Sepolia (testnet, chain 84532):** [`0xA82A47aa05a4990755E971C810Ecbe18EDc95B66`](https://sepolia.basescan.org/address/0xA82A47aa05a4990755E971C810Ecbe18EDc95B66) · deploy tx [`0xf0a0d9fc…e43b`](https://sepolia.basescan.org/tx/0xf0a0d9fc155867685d583b68a5cd5d34a9c3b7c28a941c357df3c20fa298e43b) · proof `recordPlan` tx [`0x3f56a0a1…b720`](https://sepolia.basescan.org/tx/0x3f56a0a1bc20b52e876389ec49948d22c2f5853bde413ebea15c30791ad0b720) (balanced 20%×5, cap 2500 bps, `planCount` 0→1). No mainnet deployment or spend.
 
 ## Honest scope
 - Paper planning only: no trading, no custody, no financial advice.
