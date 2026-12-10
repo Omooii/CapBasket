@@ -1,0 +1,1 @@
+{"description":"CapBasket — No Cap, No Basket: agent-guarded tokenized-stock basket planner on Base. Paper planning only.","license":"MIT","name":"capbasket","private":true,"scripts":{"test":"node test/guard.test.mjs"},"type":"module","version":"1.0.0"}

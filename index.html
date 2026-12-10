@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CapBasket — No Cap, No Basket</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0a0f1e;color:#eef2ff}
+header{padding:28px 20px 8px;max-width:980px;margin:auto}h1{font-size:42px;margin:0}.tag{color:#8ab4ff;font-weight:700}
+main{max-width:980px;margin:auto;padding:16px 20px 40px}.card{background:#121a33;border:1px solid #26335f;border-radius:18px;padding:18px;margin:14px 0}
+label{display:block;font-size:13px;color:#aebadd;margin:10px 0 4px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #33427a;background:#0a0f1e;color:#fff;font-size:16px}
+button{background:#0052ff;color:#fff;border:0;border-radius:12px;padding:14px 18px;font-weight:800;cursor:pointer;width:100%;margin-top:14px;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.row{grid-template-columns:1fr}h1{font-size:32px}}
+.bar{height:12px;background:#26335f;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#2ee6a8}
+.leg{display:grid;grid-template-columns:90px 1fr 130px;gap:10px;align-items:center;margin:10px 0}.ok{color:#2ee6a8;font-weight:800}.bad{color:#ff7a72;font-weight:800}
+code{word-break:break-all;color:#8ab4ff}.small{font-size:13px;color:#aebadd;line-height:1.5}
+</style></head><body>
+<header><div class="tag">BASE STOCKS MAXXING · AGENTIC STOCK FINANCE</div><h1>CapBasket</h1>
+<p><b>No cap, no basket.</b> An agent builds your tokenized-stock basket on Base — and blocks it if any single stock breaks your concentration cap.</p></header>
+<main>
+<div class="card"><div class="row">
+<div><label>Budget (USDC, paper)</label><input id="budget" type="number" value="1000" min="10"></div>
+<div><label>Max per stock (%)</label><input id="cap" type="number" value="25" min="1" max="100"></div>
+<div><label>Stocks in basket</label><input id="count" type="number" value="5" min="2" max="10"></div>
+<div><label>Risk style</label><select id="style"><option value="balanced">Balanced</option><option value="concentrated">Concentrated (test the guard)</option></select></div>
+</div>
+<button id="run">🤖 Agent: build &amp; guard my basket</button>
+<p class="small" id="status">Loading Coinbase Tokenized Stocks (B20) registry…</p></div>
+<div class="card" id="out" hidden></div>
+<p class="small">Paper planning only — no trading, no custody, no financial advice. Tokenized stocks are securities; availability depends on jurisdiction and issuer policy. Registry data: Coinbase Tokenized Stocks API (live when reachable; otherwise the labelled snapshot in tokens.json — the API sends no CORS header, so browsers usually block the direct fetch). Receipt hash is computed locally in your browser.</p>
+</main>
+<script type="module">
+import { allocate } from './public/guard.js';
+let TOKENS=[];
+const $=id=>document.getElementById(id);
+async function load(){
+ try{const r=await fetch('https://api.coinbase.com/v1/tokenized-stocks');if(!r.ok)throw new Error(r.status);const j=await r.json();
+  TOKENS=(j.tokens||[]).filter(t=>t.total_supply>0);
+  if(TOKENS.length<2)throw new Error('empty registry');
+  $('status').textContent=`✅ ${TOKENS.length} issued B20 tokenized stocks loaded live from Coinbase registry (Base).`;
+  return;
+ }catch(e){/* CORS-blocked or unreachable: use snapshot */}
+ try{const r=await fetch('./public/tokens.json');if(!r.ok)throw new Error(r.status);const j=await r.json();
+  TOKENS=(j.tokens||[]).filter(t=>t.total_supply>0);
+  $('status').textContent=`✅ ${TOKENS.length} issued B20 tokenized stocks loaded from registry snapshot (${j.snapshot_at||'bundled'}; live API is CORS-blocked in browsers).`;
+ }catch(e){$('status').textContent='⚠️ Registry and snapshot unreachable — using labelled sample data.';
+  TOKENS=['AAPLc','NVDAc','METAc','GOOGLc','MSFTc','AMZNc'].map(s=>({symbol:s,name:s,total_supply:1,contract_address:'sample'}));}
+}
+async function sha256(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+$('run').onclick=async()=>{
+ const budget=+$('budget').value,cap=+$('cap').value,count=+$('count').value,style=$('style').value;
+ let r;
+ try{r=allocate({tokens:TOKENS,budget,cap,count,style});}
+ catch(e){$('out').hidden=false;$('out').innerHTML=`<h2 class="bad">⛔ Invalid input</h2><p class="small">${e.message}</p>`;return;}
+ const receipt=await sha256(JSON.stringify({budget,capBps:r.capBps,legBps:r.legBps,style,legs:r.legs,decision:r.decision,chain:'Base'}));
+ $('out').hidden=false;
+ $('out').innerHTML=`<h2 class="${r.decision==='APPROVED'?'ok':'bad'}">${r.decision==='APPROVED'?'✅ APPROVED':'⛔ BLOCKED'} — ${r.decision==='APPROVED'?'every leg respects your '+cap+'% cap':'a leg breaks your '+cap+'% cap. No basket issued.'}</h2>`+
+  (r.effectiveCount<r.requestedCount?`<p class="small">Only ${r.effectiveCount} tokens available — basket resized, weights still sum to 100%.</p>`:'')+
+  r.legs.map(l=>`<div class="leg"><b>${l.symbol}</b><div class="bar"><i style="width:${Math.min(l.pct,100)}%;background:${l.bps>r.capBps?'#ff7a72':'#2ee6a8'}"></i></div><span>${l.pct.toFixed(2)}% · $${l.usd.toFixed(2)}</span></div>`).join('')+
+  `<p class="small">Receipt SHA-256<br><code>${receipt}</code><br>Paper plan on Base · cap ${cap}% (${r.capBps} bps) · budget $${budget} · ${new Date().toISOString()}<br>`+
+  `Onchain guard call (CapBasketGuard.recordPlan, not sent):<br><code>recordPlan(0x${receipt}, ${r.capBps}, [${r.legBps.join(', ')}])</code></p>`;
+};
+load();
+</script></body></html>

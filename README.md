@@ -4,7 +4,8 @@
 
 Built for **Base Stocks Maxxing** (Agentic Stock Finance track).
 
-Demo: [X post](https://x.com/Boone_tatang/status/2130884674214130103) · [YouTube](https://youtu.be/mSFPVj7nVJU)
+Live demo: https://omooii.github.io/CapBasket/
+Demo video: [X post](https://x.com/Boone_tatang/status/2130884674214130103) · [YouTube](https://youtu.be/mSFPVj7nVJU)
 
 ## The strong action
 1. You set a budget, a max-per-stock cap (e.g. 25%), and basket size.
@@ -13,8 +14,12 @@ Demo: [X post](https://x.com/Boone_tatang/status/2130884674214130103) · [YouTub
 4. Try the concentrated style (70% in one stock): **⛔ BLOCKED. No basket issued.**
 
 ## Run it
-Open `public/index.html` in any browser (no build, no key, no wallet).
-Guard tests: `node test/guard.test.mjs` → 6/6 passed.
+Open the live demo above, or `index.html` / `public/index.html` in any browser
+(no build, no key, no wallet). Serve over HTTP for the snapshot fallback
+(e.g. `python3 -m http.server`).
+Guard tests: `npm test` (shared `public/guard.js`, integer-bps weights that
+always sum to exactly 10000). Contract tests: `forge test`
+(`test/CapBasketGuard.t.sol`).
 
 ## Onchain guard
 `contracts/CapBasketGuard.sol` enforces the identical rule on Base:
@@ -22,7 +27,7 @@ Guard tests: `node test/guard.test.mjs` → 6/6 passed.
 
 ## Honest scope
 - Paper planning only: no trading, no custody, no financial advice.
-- Registry data is live from `api.coinbase.com/v1/tokenized-stocks`; allocations are illustrative equal-weight, not recommendations.
+- Registry data is from `api.coinbase.com/v1/tokenized-stocks`; that API sends no CORS header, so browsers fall back to the labelled snapshot in `public/tokens.json` (100 issued B20 tokens, with snapshot timestamp). Allocations are illustrative equal-weight, not recommendations.
 - Tokenized stocks are securities; availability depends on jurisdiction and issuer policy. Projects enabling trading for US users are ineligible per campaign rules — CapBasket enables no trading at all.
 - AI-assisted build and self-audit; not an independent audit.
 
